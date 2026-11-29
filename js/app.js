@@ -67,6 +67,21 @@
   bindRange("meteorVel", "meteorVelOut", function (v) { return String(Math.round(v)); });
   bindRange("meteorAng", "meteorAngOut", function (v) { return String(Math.round(v)); });
 
+  function syncSliders(module, params) {
+    function setRange(id, v) { var el = $(id); el.value = v; el.dispatchEvent(new Event("input")); }
+    if (module === "gempa") {
+      setRange("gempaMag", params.mag);
+      setRange("gempaDepth", params.depth);
+      $("gempaSea").checked = !!params.sea;
+    } else if (module === "gunung") {
+      setRange("gunungVei", params.vei);
+    } else if (module === "meteor" && !params.bomb) {
+      setRange("meteorDia", params.dia);
+      setRange("meteorVel", params.vel);
+      setRange("meteorAng", params.ang);
+    }
+  }
+
   /* ---------- parameter ---------- */
 
   function readParams() {
@@ -114,6 +129,7 @@
     else if (module === "gunung") params = { vei: 2 + Math.floor(Math.random() * 5) };
     else params = { dia: 20 + Math.random() * 480, vel: 15 + Math.random() * 30, ang: 20 + Math.random() * 60 };
     setModule(module);
+    syncSliders(module, params);
     setLocation(lat, lng);
     runAt(lat, lng, module, params, null);
   });
@@ -156,6 +172,7 @@
       if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
       $("newsList").innerHTML = "";
       setModule(sc.module);
+      syncSliders(sc.module, sc.params);
       setLocation(sc.lat, sc.lng, sc.name);
       runAt(sc.lat, sc.lng, sc.module, sc.params, sc);
     });
