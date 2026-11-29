@@ -128,6 +128,7 @@
     Sim.reset();
     eventLayers.clearLayers();
     map.flyTo([-2.5, 118], 5);
+    setModule("gempa");
     if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
     selected = null;
     currentEvent = null;
