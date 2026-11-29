@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi Dunia</title>
+<meta name="description" content="Uji bencana, cuaca, dan semua kekuatan yang mengubah dunia. Pilih titik di peta, atur parameternya, jalankan simulasi, baca penjelasannya.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Simulasi Dunia. Palet: navy tinta, putih kertas, amber waspada, teal laut.
+   Alasan tiap pilihan ada di BLUEPRINT.md. Tanpa gradien, glow, atau kaca. */
+:root {
+  --ink: #10233a;
+  --ink-soft: #33465e;
+  --paper: #f7f5f0;
+  --card: #ffffff;
+  --line: #d8d3c8;
+  --amber: #b45309;
+  --amber-bright: #d97706;
+  --teal: #0e7490;
+  --danger: #991b1b;
+  --radius: 6px;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: 0.02em;
+}
+
+.brand p { margin: 2px 0 0; color: #cbd5e1; font-size: 0.95rem; }
+
+.clockbox { text-align: right; }
+
+.clock-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.clock { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.clock-sub { font-size: 0.85rem; color: #cbd5e1; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 0;
+  height: calc(100vh - 76px);
+  min-height: 560px;
+}
+
+.mapwrap { position: relative; min-width: 0; }
+
+#map { width: 100%; height: 100%; background: #aad3df; }
+
+.maphint {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 500;
+  background: rgba(16, 35, 58, 0.92);
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  pointer-events: none;
+  max-width: 70%;
+}
+
+.maptools { position: absolute; right: 12px; top: 12px; z-index: 500; display: flex; gap: 8px; }
+
+.maptools button {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  min-height: 44px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.maptools button:hover { border-color: var(--ink); }
+
+.panel {
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+
+.tab {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  cursor: pointer;
+  color: var(--ink-soft);
+  padding: 8px 6px;
+}
+
+.tab:hover { border-color: var(--ink); }
+
+.tab.active {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+  font-weight: 700;
+}
+
+.locline { font-size: 0.95rem; margin: 0 0 12px; }
+
+.params label { display: block; font-size: 0.9rem; margin: 10px 0 4px; }
+
+.params output { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.params input[type="range"] { width: 100%; accent-color: var(--amber-bright); }
+
+.paramnote { font-size: 0.85rem; color: var(--ink-soft); margin: 8px 0 0; }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.check input { width: 18px; height: 18px; accent-color: var(--amber-bright); }
+
+.hidden { display: none; }
+
+.btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border: 1px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:hover { background: #eef2f7; }
+
+.btn.primary { background: var(--amber-bright); border-color: var(--amber-bright); color: #fff; }
+
+.btn.primary:hover { background: var(--amber); }
+
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn.small { width: auto; display: inline-block; margin-top: 0; padding: 0 18px; }
+
+.timerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.speedlabel { font-size: 0.9rem; }
+
+select {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 10px;
+  font-size: 0.95rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+.scenarios { display: flex; flex-direction: column; gap: 8px; }
+
+.scenario {
+  text-align: left;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.scenario:hover { border-color: var(--amber-bright); }
+
+.scenario strong { display: block; }
+
+.scenario span { color: var(--ink-soft); font-size: 0.85rem; }
+
+.news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+
+.news li { font-size: 0.92rem; border-left: 3px solid var(--amber-bright); padding-left: 10px; }
+
+.news li .newstime { display: block; font-size: 0.8rem; color: var(--ink-soft); }
+
+.news-empty { border-left-color: var(--line); color: var(--ink-soft); }
+
+.explain h3 { margin: 16px 0 6px; font-size: 0.95rem; color: var(--ink); }
+
+.explain h3:first-child { margin-top: 0; }
+
+.explain p, .explain li { font-size: 0.93rem; margin: 4px 0; }
+
+.explain ul { margin: 4px 0; padding-left: 20px; }
+
+.explain .stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  font-size: 0.93rem;
+}
+
+.explain .stat b { font-variant-numeric: tabular-nums; text-align: right; }
+
+.explain .est { font-size: 0.82rem; color: var(--ink-soft); }
+
+.explain .src { font-size: 0.82rem; color: var(--ink-soft); }
+
+.disclaimer { font-size: 0.82rem; color: var(--ink-soft); margin: 0; }
+
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 3px solid var(--amber-bright);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; height: auto; }
+  .mapwrap { height: 62vh; min-height: 380px; }
+  .panel { border-left: none; border-top: 1px solid var(--line); overflow-y: visible; }
+  .clockbox { text-align: left; }
+  .topbar { padding: 12px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>Simulasi Dunia</h1>
+    <p>Uji kekuatan yang mengubah dunia, lalu baca apa yang terjadi.</p>
+  </div>
+  <div class="clockbox" aria-live="polite">
+    <div class="clock-label">Waktu simulasi</div>
+    <div class="clock" id="simClock">Hari 0, 00:00</div>
+    <div class="clock-sub" id="simStatus">Siap. Klik peta untuk memilih lokasi.</div>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="mapwrap">
+    <div id="map" role="application" aria-label="Peta dunia interaktif. Klik untuk memilih lokasi kejadian."></div>
+    <div class="maphint" id="mapHint">Klik di peta untuk memilih lokasi kejadian</div>
+    <div class="maptools">
+      <button type="button" id="btnIndonesia">Indonesia</button>
+      <button type="button" id="btnDunia">Dunia</button>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <section class="card" aria-labelledby="h-modul">
+      <h2 id="h-modul">1. Pilih kejadian</h2>
+      <div class="tabs" role="tablist" aria-label="Jenis kejadian">
+        <button type="button" class="tab active" data-module="gempa" role="tab" aria-selected="true">Gempa</button>
+        <button type="button" class="tab" data-module="gunung" role="tab" aria-selected="false">Gunung Meletus</button>
+        <button type="button" class="tab" data-module="meteor" role="tab" aria-selected="false">Meteor</button>
+      </div>
+
+      <div class="locline">Lokasi: <strong id="locText">belum dipilih (klik peta)</strong></div>
+
+      <div class="params" id="params-gempa">
+        <label for="gempaMag">Magnitudo <output id="gempaMagOut">7,0</output></label>
+        <input type="range" id="gempaMag" min="5" max="9.5" step="0.1" value="7">
+        <label for="gempaDepth">Kedalaman (km) <output id="gempaDepthOut">30</output></label>
+        <input type="range" id="gempaDepth" min="5" max="700" step="5" value="30">
+        <label class="check"><input type="checkbox" id="gempaSea" checked> Lokasi di laut (berpotensi tsunami)</label>
+      </div>
+
+      <div class="params hidden" id="params-gunung">
+        <label for="gunungVei">VEI (indeks letusan) <output id="gunungVeiOut">5</output></label>
+        <input type="range" id="gunungVei" min="2" max="7" step="1" value="5">
+        <p class="paramnote">VEI 2: kecil. VEI 5: besar. VEI 6: Krakatau 1883. VEI 7: Tambora 1815.</p>
+      </div>
+
+      <div class="params hidden" id="params-meteor">
+        <label for="meteorDia">Diameter (m) <output id="meteorDiaOut">100</output></label>
+        <input type="range" id="meteorDia" min="10" max="15000" step="10" value="100">
+        <label for="meteorVel">Kecepatan (km/detik) <output id="meteorVelOut">20</output></label>
+        <input type="range" id="meteorVel" min="11" max="72" step="1" value="20">
+        <label for="meteorAng">Sudut jatuh (derajat) <output id="meteorAngOut">45</output></label>
+        <input type="range" id="meteorAng" min="15" max="90" step="5" value="45">
+      </div>
+
+      <button type="button" class="btn primary" id="btnRun">Jalankan Simulasi</button>
+      <button type="button" class="btn" id="btnRandom">Kejadian Acak</button>
+      <button type="button" class="btn" id="btnReset">Reset Dunia</button>
+    </section>
+
+    <section class="card" aria-labelledby="h-waktu">
+      <h2 id="h-waktu">2. Waktu</h2>
+      <div class="timerow">
+        <button type="button" class="btn small" id="btnPlay" disabled>Putar</button>
+        <button type="button" class="btn small" id="btnPause" disabled>Jeda</button>
+        <label class="speedlabel" for="speedSel">Kecepatan</label>
+        <select id="speedSel">
+          <option value="1">1x</option>
+          <option value="4" selected>4x</option>
+          <option value="16">16x</option>
+        </select>
+      </div>
+      <p class="paramnote">Satu detik nyata sama dengan satu jam simulasi pada kecepatan 1x.</p>
+    </section>
+
+    <section class="card" aria-labelledby="h-skenario">
+      <h2 id="h-skenario">3. Skenario sejarah</h2>
+      <p class="paramnote">Sekali klik, kejadian nyata dijalankan ulang dengan parameter aslinya.</p>
+      <div class="scenarios" id="scenarioList"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-berita">
+      <h2 id="h-berita">Berita dunia</h2>
+      <ul class="news" id="newsList">
+        <li class="news-empty">Belum ada kejadian. Jalankan simulasi atau pilih skenario sejarah.</li>
+      </ul>
+    </section>
+
+    <section class="card explain" aria-labelledby="h-jelas" aria-live="polite">
+      <h2 id="h-jelas">Penjelasan</h2>
+      <div id="explainBody">
+        <p>Pilih kejadian, atur parameternya, lalu jalankan. Panel ini akan menjelaskan apa itu kejadiannya, kenapa bisa terjadi, apa yang terjadi langkah demi langkah, dan contoh nyatanya.</p>
+      </div>
+    </section>
+
+    <p class="disclaimer">Semua angka dampak adalah estimasi model yang disederhanakan, bukan prediksi beneran. Asumsi tiap rumus ditulis di panel penjelasan. Angka kejadian nyata disertai sumbernya.</p>
+  </aside>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* Data Simulasi Dunia.
+   Populasi kota adalah angka pendekatan (area metropolitan, dibulatkan,
+   sekitar 2024) dan hanya dipakai untuk estimasi kasar jumlah penduduk
+   terdampak. Angka kejadian nyata disertai sumbernya. */
+
+const CITIES = [
+  // Indonesia
+  { name: "Jakarta", lat: -6.2, lng: 106.8, pop: 31000000 },
+  { name: "Surabaya", lat: -7.25, lng: 112.75, pop: 9900000 },
+  { name: "Bandung", lat: -6.9, lng: 107.6, pop: 8900000 },
+  { name: "Medan", lat: 3.6, lng: 98.7, pop: 4700000 },
+  { name: "Semarang", lat: -7.0, lng: 110.4, pop: 6600000 },
+  { name: "Makassar", lat: -5.15, lng: 119.4, pop: 2900000 },
+  { name: "Palembang", lat: -3.0, lng: 104.8, pop: 3400000 },
+  { name: "Yogyakarta", lat: -7.8, lng: 110.4, pop: 4000000 },
+  { name: "Denpasar", lat: -8.65, lng: 115.2, pop: 2500000 },
+  { name: "Balikpapan", lat: -1.24, lng: 116.83, pop: 1000000 },
+  { name: "Padang", lat: -0.95, lng: 100.35, pop: 1400000 },
+  { name: "Banda Aceh", lat: 5.55, lng: 95.32, pop: 400000 },
+  { name: "Manado", lat: 1.48, lng: 124.85, pop: 900000 },
+  { name: "Jayapura", lat: -2.53, lng: 140.72, pop: 700000 },
+  { name: "Pontianak", lat: -0.03, lng: 109.33, pop: 1000000 },
+  { name: "Bandar Lampung", lat: -5.43, lng: 105.27, pop: 1500000 },
+  // Asia
+  { name: "Tokyo", lat: 35.68, lng: 139.69, pop: 37400000 },
+  { name: "Osaka", lat: 34.69, lng: 135.5, pop: 19100000 },
+  { name: "Manila", lat: 14.6, lng: 120.98, pop: 14700000 },
+  { name: "Bangkok", lat: 13.76, lng: 100.5, pop: 10700000 },
+  { name: "Ho Chi Minh City", lat: 10.82, lng: 106.63, pop: 9300000 },
+  { name: "Hanoi", lat: 21.03, lng: 105.85, pop: 8400000 },
+  { name: "Kuala Lumpur", lat: 3.14, lng: 101.69, pop: 8600000 },
+  { name: "Singapura", lat: 1.35, lng: 103.82, pop: 6000000 },
+  { name: "Mumbai", lat: 19.08, lng: 72.88, pop: 21300000 },
+  { name: "Delhi", lat: 28.61, lng: 77.21, pop: 32900000 },
+  { name: "Karachi", lat: 24.86, lng: 67.01, pop: 17200000 },
+  { name: "Dhaka", lat: 23.81, lng: 90.41, pop: 23200000 },
+  { name: "Kolkata", lat: 22.57, lng: 88.36, pop: 15300000 },
+  { name: "Shanghai", lat: 31.23, lng: 121.47, pop: 29900000 },
+  { name: "Beijing", lat: 39.9, lng: 116.4, pop: 22200000 },
+  { name: "Hong Kong", lat: 22.32, lng: 114.17, pop: 7400000 },
+  { name: "Seoul", lat: 37.57, lng: 126.98, pop: 10000000 },
+  { name: "Taipei", lat: 25.03, lng: 121.57, pop: 2700000 },
+  { name: "Yangon", lat: 16.8, lng: 96.17, pop: 5600000 },
+  { name: "Kathmandu", lat: 27.72, lng: 85.32, pop: 1500000 },
+  { name: "Colombo", lat: 6.93, lng: 79.86, pop: 2400000 },
+  { name: "Tehran", lat: 35.69, lng: 51.39, pop: 9500000 },
+  { name: "Baghdad", lat: 33.31, lng: 44.36, pop: 7700000 },
+  { name: "Riyadh", lat: 24.71, lng: 46.68, pop: 7700000 },
+  { name: "Dubai", lat: 25.2, lng: 55.27, pop: 3600000 },
+  { name: "Tel Aviv", lat: 32.08, lng: 34.78, pop: 4200000 },
+  { name: "Istanbul", lat: 41.01, lng: 28.98, pop: 16000000 },
+  { name: "Moskow", lat: 55.76, lng: 37.62, pop: 12600000 },
+  // Amerika
+  { name: "Los Angeles", lat: 34.05, lng: -118.24, pop: 12500000 },
+  { name: "San Francisco", lat: 37.77, lng: -122.42, pop: 4700000 },
+  { name: "Seattle", lat: 47.61, lng: -122.33, pop: 4000000 },
+  { name: "New York", lat: 40.71, lng: -74.01, pop: 19500000 },
+  { name: "Kota Meksiko", lat: 19.43, lng: -99.13, pop: 22300000 },
+  { name: "Sao Paulo", lat: -23.55, lng: -46.63, pop: 23000000 },
+  { name: "Rio de Janeiro", lat: -22.91, lng: -43.17, pop: 13600000 },
+  { name: "Buenos Aires", lat: -34.6, lng: -58.38, pop: 15400000 },
+  { name: "Lima", lat: -12.05, lng: -77.04, pop: 11000000 },
+  { name: "Santiago", lat: -33.45, lng: -70.67, pop: 7000000 },
+  { name: "Bogota", lat: 4.71, lng: -74.07, pop: 11500000 },
+  { name: "Honolulu", lat: 21.31, lng: -157.86, pop: 1000000 },
+  { name: "Vancouver", lat: 49.28, lng: -123.12, pop: 2600000 },
+  // Eropa
+  { name: "London", lat: 51.51, lng: -0.13, pop: 14400000 },
+  { name: "Paris", lat: 48.86, lng: 2.35, pop: 13100000 },
+  { name: "Madrid", lat: 40.42, lng: -3.7, pop: 6800000 },
+  { name: "Berlin", lat: 52.52, lng: 13.4, pop: 3800000 },
+  { name: "Roma", lat: 41.9, lng: 12.5, pop: 4300000 },
+  { name: "Athena", lat: 37.98, lng: 23.73, pop: 3200000 },
+  { name: "Amsterdam", lat: 52.37, lng: 4.9, pop: 1200000 },
+  { name: "Wina", lat: 48.21, lng: 16.37, pop: 2000000 },
+  { name: "Stockholm", lat: 59.33, lng: 18.07, pop: 1600000 },
+  // Afrika dan Oseania
+  { name: "Kairo", lat: 30.04, lng: 31.24, pop: 21800000 },
+  { name: "Lagos", lat: 6.52, lng: 3.37, pop: 15900000 },
+  { name: "Johannesburg", lat: -26.2, lng: 28.05, pop: 6200000 },
+  { name: "Nairobi", lat: -1.29, lng: 36.82, pop: 5100000 },
+  { name: "Kinshasa", lat: -4.32, lng: 15.31, pop: 17800000 },
+  { name: "Cape Town", lat: -33.92, lng: 18.42, pop: 4900000 },
+  { name: "Sydney", lat: -33.87, lng: 151.21, pop: 5300000 },
+  { name: "Melbourne", lat: -37.81, lng: 144.96, pop: 5200000 },
+  { name: "Auckland", lat: -36.85, lng: 174.76, pop: 1700000 },
+  { name: "Perth", lat: -31.95, lng: 115.86, pop: 2100000 },
+  { name: "Port Moresby", lat: -9.44, lng: 147.18, pop: 400000 },
+  // Kota skenario sejarah
+  { name: "Hiroshima", lat: 34.39, lng: 132.46, pop: 1200000 },
+  { name: "Nagasaki", lat: 32.77, lng: 129.87, pop: 430000 },
+  { name: "Chelyabinsk", lat: 55.16, lng: 61.4, pop: 1200000 },
+  { name: "Merida", lat: 20.97, lng: -89.62, pop: 1200000 },
+  { name: "Serang", lat: -6.11, lng: 106.15, pop: 700000 },
+  { name: "Sendai", lat: 38.27, lng: 140.87, pop: 1100000 }
+];
+
+/* Skenario sejarah. Angka dan sumber diverifikasi dari USGS, NOAA NCEI,
+   Britannica, NASA, dan Smithsonian Global Volcanism Program. */
+const SCENARIOS = [
+  {
+    id: "krakatau", name: "Krakatau 1883", sub: "Gunung meletus, VEI 6, Selat Sunda",
+    module: "gunung", lat: -6.1, lng: 105.42, params: { vei: 6 },
+    real: "Letusan 27 Agustus 1883. Tsunami sampai 35 m, korban resmi 36.417 jiwa, suara letusan terdengar sampai Mauritius (4.800 km), suhu global turun sekitar 1,2 derajat C selama beberapa tahun.",
+    source: "Sumber: NOAA NCEI, Britannica, Smithsonian Global Volcanism Program."
+  },
+  {
+    id: "tambora", name: "Tambora 1815", sub: "Gunung meletus, VEI 7, Sumbawa",
+    module: "gunung", lat: -8.25, lng: 118.0, params: { vei: 7 },
+    real: "Letusan April 1815. Korban langsung sekitar 11.000 sampai 12.000 jiwa, total dengan kelaparan sekitar 71.000 jiwa. Tahun 1816 dikenal sebagai tahun tanpa musim panas: salju turun di bulan Juni di Amerika Utara dan Eropa, panen gagal di mana-mana.",
+    source: "Sumber: Smithsonian Global Volcanism Program, NOAA."
+  },
+  {
+    id: "hiroshima", name: "Hiroshima 1945", sub: "Bom atom 15 kiloton",
+    module: "meteor", lat: 34.39, lng: 132.46, params: { dia: 0, vel: 0, ang: 90, bomb: 15 },
+    real: "Bom atom 6 Agustus 1945, daya ledak 15 kiloton TNT, meledak di ketinggian sekitar 600 m. Korban sekitar 140.000 jiwa sampai akhir 1945, termasuk korban radiasi. Area hancur sekitar 4,7 mil persegi.",
+    source: "Sumber: Britannica, Atomic Heritage Foundation."
+  },
+  {
+    id: "nagasaki", name: "Nagasaki 1945", sub: "Bom atom 21 kiloton",
+    module: "meteor", lat: 32.77, lng: 129.87, params: { dia: 0, vel: 0, ang: 90, bomb: 21 },
+    real: "Bom atom 9 Agustus 1945, daya ledak 21 kiloton TNT. Korban sekitar 74.000 jiwa sampai akhir 1945. Nagasaki adalah kota kedua dan terakhir yang dibom atom dalam perang.",
+    source: "Sumber: Britannica."
+  },
+  {
+    id: "aceh", name: "Aceh 2004", sub: "Gempa M9,1 dan tsunami",
+    module: "gempa", lat: 3.3, lng: 95.98, params: { mag: 9.1, depth: 30, sea: true },
+    real: "Gempa 26 Desember 2004, M9,1, lepas pantai Sumatra. Tsunami sampai 30 m menghantam 14 negara, korban 227.898 jiwa (data pemerintah Indonesia). Salah satu bencana alam paling mematikan dalam sejarah modern.",
+    source: "Sumber: USGS, NOAA."
+  },
+  {
+    id: "tohoku", name: "Tohoku 2011", sub: "Gempa M9,0 dan tsunami",
+    module: "gempa", lat: 38.3, lng: 142.37, params: { mag: 9.0, depth: 29, sea: true },
+    real: "Gempa 11 Maret 2011, M9,0, lepas pantai Tohoku, Jepang. Tsunami sampai 40,5 m di Miyako, korban 18.500 jiwa (tewas dan hilang), dan memicu kecelakaan nuklir Fukushima Daiichi.",
+    source: "Sumber: USGS, NOAA."
+  },
+  {
+    id: "chicxulub", name: "Chicxulub 66 juta tahun lalu", sub: "Asteroid 10 sampai 15 km",
+    module: "meteor", lat: 21.4, lng: -89.5, params: { dia: 12000, vel: 20, ang: 60 },
+    real: "Asteroid 10 sampai 15 km menghantam Semenanjung Yucatan 66 juta tahun lalu. Kawahnya 180 km. Debu dan belerang menutupi langit, suhu global jatuh, dan sekitar 75 persen spesies punah, termasuk semua dinosaurus non-unggas.",
+    source: "Sumber: NASA, Britannica."
+  },
+  {
+    id: "chelyabinsk", name: "Chelyabinsk 2013", sub: "Meteor 20 m meledak di udara",
+    module: "meteor", lat: 55.15, lng: 61.41, params: { dia: 20, vel: 19, ang: 18 },
+    real: "Meteor sekitar 20 m meledak di ketinggian sekitar 30 km pada 15 Februari 2013. Sekitar 1.500 orang luka-luka, kebanyakan karena kaca jendela pecah, dan 7.200 bangunan rusak. Tidak ada yang tewas.",
+    source: "Sumber: NASA, Britannica."
+  }
+];
+
+/* Teks penjelasan per modul. Ditulis dalam Bahasa Indonesia. */
+const EXPLAIN = {
+  gempa: {
+    title: "Gempa Bumi",
+    apa: "Gempa bumi adalah guncangan tanah yang terjadi saat batuan di bawah permukaan Bumi patah dan melepaskan energi yang menumpuk. Energi itu merambat sebagai gelombang seismik ke segala arah.",
+    kenapa: "Kulit Bumi terdiri dari lempeng tektonik yang terus bergerak beberapa sentimeter per tahun. Saat dua lempeng saling mengunci dan tekanan menumpuk, batuan akhirnya patah dan lempeng melompat, itulah gempanya. Indonesia berada di pertemuan tiga lempeng besar (Eurasia, Indo-Australia, Pasifik), makanya termasuk wilayah paling aktif gempa di dunia.",
+    rumus: "Model di simulasi ini disederhanakan dan mengasumsikan tidak ada evakuasi, jadi angkanya adalah skenario terburuk. Energi dihitung dari magnitudo dengan rumus Gutenberg-Richter: E = 10^(1,5M + 4,8) joule. Radius kerusakan berat kira-kira 12 x 2^(M-5) km. Korban tsunami hanya dihitung dari kota terdekat, karena model radial tidak bisa membedakan teluk dan garis pantai, jadi angka tsunami model bisa jauh dari angka nyata.",
+    contoh: "Lihat skenario Aceh 2004 dan Tohoku 2011 untuk contoh nyata gempa besar di laut yang memicu tsunami."
+  },
+  gunung: {
+    title: "Gunung Meletus",
+    apa: "Letusan gunung adalah keluarnya magma, gas, dan abu dari dalam Bumi ke permukaan. Skala letusan diukur dengan VEI (Volcanic Explosivity Index) dari 0 sampai 8. Tiap naik 1 VEI, material yang dikeluarkan naik sekitar 10 kali lipat.",
+    kenapa: "Magma menumpuk di dapur magma di bawah gunung. Saat tekanan gas di dalamnya melebihi kekuatan batuan penutup, gunung meletus. Gunung di Indonesia sebagian besar terbentuk dari subduksi, yaitu lempeng samudra yang menunjam ke bawah lempeng benua dan meleleh.",
+    rumus: "Model di simulasi ini disederhanakan dan mengasumsikan tidak ada evakuasi, jadi angkanya adalah skenario terburuk. Radius abu dan korban memakai skala VEI: VEI 5 memengaruhi ratusan kilometer, VEI 6 lebih dari seribu kilometer, VEI 7 berdampak global. Pendinginan suhu memakai acuan Krakatau 1883 (VEI 6, suhu global turun sekitar 1,2 derajat C) dan Tambora 1815 (VEI 7, tahun tanpa musim panas).",
+    contoh: "Lihat skenario Krakatau 1883 dan Tambora 1815 untuk contoh nyata letusan yang mengubah iklim dunia."
+  },
+  meteor: {
+    title: "Meteor Jatuh",
+    apa: "Meteor adalah batuan luar angkasa yang masuk atmosfer Bumi. Yang kecil terbakar habis jadi bintang jatuh. Yang besar (puluhan meter ke atas) bisa mencapai tanah dan meledak dengan energi setara banyak bom atom.",
+    kenapa: "Bumi terus bergerak mengelilingi Matahari dengan kecepatan sekitar 30 km per detik, dan di jalurnya ada jutaan batuan sisa pembentukan tata surya. Tabrakan tidak bisa dihindari, hanya soal waktu dan ukuran. Atmosfer melindungi kita dari yang kecil, tapi tidak dari yang besar.",
+    rumus: "Model di simulasi ini memakai pendekatan Earth Impact Effects Program (Collins dan kawan-kawan) dan mengasumsikan tidak ada evakuasi, jadi angkanya adalah skenario terburuk. Energi kinetik = 0,5 x massa x kecepatan kuadrat, massa dari diameter dan densitas batuan (3.000 kg per meter kubik). Diameter kawah, radius fireball, dan gelombang kejut dihitung dari energi itu. Skenario bom atom memakai daya ledak kiloton langsung.",
+    contoh: "Lihat skenario Chicxulub (kepunahan dinosaurus), Chelyabinsk 2013, Hiroshima, dan Nagasaki."
+  }
+};
+
+</script>
+<script>
+/* Mesin Simulasi Dunia.
+   Semua rumus disederhanakan dan hasilnya dilabeli estimasi kasar, bukan
+   prediksi. Sumber rumus ada di BLUEPRINT.md dan di panel penjelasan. */
+
+const Sim = (() => {
+  const KT_J = 4.184e12; // 1 kiloton TNT dalam joule
+  let clockH = 0;
+  let running = false;
+  let speed = 4; // jam simulasi per detik nyata pada 1x dikali speed
+  let timer = null;
+  let events = [];
+  let listeners = [];
+  let tempDelta = 0;
+  let totalCasualties = 0;
+  let eventSeq = 0;
+
+  function emit(type, payload) {
+    listeners.forEach(fn => { try { fn(type, payload); } catch (e) { /* abaikan */ } });
+  }
+
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  function citiesWithin(lat, lng, rKm) {
+    return CITIES
+      .map(c => ({ ...c, dist: haversineKm(lat, lng, c.lat, c.lng) }))
+      .filter(c => c.dist <= rKm)
+      .sort((a, b) => a.dist - b.dist);
+  }
+
+  function fmt(n) {
+    if (n >= 1e9) return (n / 1e9).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " miliar";
+    if (n >= 1e6) return (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " juta";
+    if (n >= 1000) return Math.round(n).toLocaleString("id-ID");
+    return String(Math.round(n));
+  }
+
+  function fmtInt(n) { return Math.round(n).toLocaleString("id-ID"); }
+
+  /* ---------- GEMPA ---------- */
+
+  function computeGempa(p, lat, lng) {
+    const M = p.mag;
+    const energyJ = Math.pow(10, 1.5 * M + 4.8);
+    const damageR = 12 * Math.pow(2, M - 5); // km, radius kerusakan berat
+    const feltR = damageR * 10;
+    const depthF = p.depth <= 70 ? 1 : (p.depth <= 300 ? 0.4 : 0.1);
+    const seaF = p.sea ? 0.5 : 1;
+    const inDamage = citiesWithin(lat, lng, damageR);
+    const popDamage = inDamage.reduce((s, c) => s + c.pop, 0);
+    const factor = Math.min(0.05, 0.001 * Math.pow(2, M - 5));
+    let casualties = Math.round(popDamage * factor * depthF * seaF);
+    let tsunami = null;
+    if (p.sea && p.depth <= 70 && M >= 7) {
+      const height = 1.5 * Math.pow(2, M - 6.5); // meter, rata-rata
+      const reachR = 150 * height; // km jangkauan pantai terdampak
+      const coastal = citiesWithin(lat, lng, reachR);
+      // Model tsunami sangat kasar: hanya kota terdekat yang dihitung,
+      // karena model radial tidak bisa membedakan teluk dan garis pantai.
+      const nearest = coastal[0];
+      const tsuCas = nearest ? Math.round(nearest.pop * 0.05 * (height / 10)) : 0;
+      casualties += tsuCas;
+      tsunami = { height: Math.round(height * 10) / 10, reachR: Math.round(reachR), casualties: tsuCas, cities: coastal.slice(0, 5) };
+    }
+    return {
+      energyJ, energyKt: energyJ / KT_J, damageR: Math.round(damageR), feltR: Math.round(feltR),
+      popDamage, casualties, tsunami, inDamage: inDamage.slice(0, 5)
+    };
+  }
+
+  /* ---------- GUNUNG ---------- */
+
+  function computeGunung(p, lat, lng) {
+    const vei = p.vei;
+    const ashR = [0, 0, 10, 30, 100, 300, 800, 2000][vei]; // km, abu tipis
+    const dangerR = [0, 0, 5, 10, 20, 35, 60, 100][vei]; // km, zona bahaya
+    const tempDrop = [0, 0, 0, 0.05, 0.1, 0.2, 0.8, 1.5][vei]; // derajat C
+    const inDanger = citiesWithin(lat, lng, dangerR);
+    const inAsh = citiesWithin(lat, lng, ashR);
+    const popDanger = inDanger.reduce((s, c) => s + c.pop, 0);
+    const popAsh = inAsh.reduce((s, c) => s + c.pop, 0);
+    // Zona bahaya dihitung sekali saja, sisanya hanya kena abu.
+    const casualties = Math.round(popDanger * 0.005 + Math.max(0, popAsh - popDanger) * 0.0002);
+    return { ashR, dangerR, tempDrop, popDanger, popAsh, casualties, inDanger: inDanger.slice(0, 5), inAsh: inAsh.slice(0, 5) };
+  }
+
+  /* ---------- METEOR / BOM ---------- */
+
+  function computeMeteor(p, lat, lng) {
+    if (p.bomb) {
+      const Y = p.bomb; // kiloton
+      return bombEffects(Y, lat, lng);
+    }
+    const d = p.dia; // meter
+    const v = p.vel * 1000; // m per detik
+    const rho = 3000;
+    const mass = rho * (4 / 3) * Math.PI * Math.pow(d / 2, 3);
+    const energyJ = 0.5 * mass * v * v;
+    const Ykt = energyJ / KT_J;
+    const airburst = d < 50;
+    let craterD = 0;
+    if (!airburst) {
+      const theta = p.ang * Math.PI / 180;
+      const dt = 1.161 * Math.pow(rho / 2500, 1 / 3) * Math.pow(d, 0.78) *
+        Math.pow(v, 0.44) * Math.pow(9.81, -0.22) * Math.pow(Math.sin(theta), 1 / 3);
+      craterD = 1.25 * dt / 1000; // km
+    }
+    const fireballR = 90 * Math.pow(Ykt, 0.4) / 1000; // km
+    const blast20 = 0.55 * Math.pow(Ykt, 1 / 3); // km, tekanan 20 psi
+    const blast5 = 1.2 * Math.pow(Ykt, 1 / 3); // km, tekanan 5 psi
+    const seismicM = (Math.log10(energyJ) - 4.8) / 1.5;
+    const inBlast = citiesWithin(lat, lng, blast5);
+    const inFire = citiesWithin(lat, lng, Math.max(fireballR, 1));
+    const popBlast = inBlast.reduce((s, c) => s + c.pop, 0);
+    const popFire = inFire.reduce((s, c) => s + c.pop, 0);
+    // Zona bola api dihitung sekali saja, sisanya hanya kena gelombang kejut.
+    const casualties = airburst
+      ? Math.round(popBlast * 0.001)
+      : Math.round(popFire * 0.9 + Math.max(0, popBlast - popFire) * 0.3);
+    return {
+      energyJ, energyMt: energyJ / (KT_J * 1000), airburst, craterD: Math.round(craterD * 10) / 10,
+      fireballR: Math.round(fireballR * 100) / 100, blast20: Math.round(blast20 * 10) / 10,
+      blast5: Math.round(blast5 * 10) / 10, seismicM: Math.round(seismicM * 10) / 10,
+      casualties, inBlast: inBlast.slice(0, 5), inFire: inFire.slice(0, 5)
+    };
+  }
+
+  function bombEffects(Y, lat, lng) {
+    const fireballR = 90 * Math.pow(Y, 0.4) / 1000;
+    const blast20 = 0.55 * Math.pow(Y, 1 / 3);
+    const blast5 = 1.2 * Math.pow(Y, 1 / 3);
+    const inBlast = citiesWithin(lat, lng, blast5);
+    const popBlast = inBlast.reduce((s, c) => s + c.pop, 0);
+    const casualties = Math.round(popBlast * 0.12);
+    return {
+      energyJ: Y * KT_J, energyMt: Y / 1000, airburst: true, craterD: 0,
+      fireballR: Math.round(fireballR * 100) / 100, blast20: Math.round(blast20 * 10) / 10,
+      blast5: Math.round(blast5 * 10) / 10, seismicM: 0,
+      casualties, inBlast: inBlast.slice(0, 5), inFire: [], bomb: true, yieldKt: Y
+    };
+  }
+
+  /* ---------- FASE ---------- */
+
+  function buildPhases(ev) {
+    const c = ev.computed;
+    const name = ev.title;
+    if (ev.module === "gempa") {
+      const ph = [
+        { at: 0, title: "Guncangan utama", text: "Gempa M" + ev.params.mag.toFixed(1) + " mengguncang " + name + ". Energi yang dilepas setara " + fmt(c.energyKt) + " kiloton TNT. Bangunan dalam radius " + fmtInt(c.damageR) + " km mengalami kerusakan berat, guncangan terasa sampai " + fmtInt(c.feltR) + " km.", news: "Gempa M" + ev.params.mag.toFixed(1) + " guncang " + name, draw: [{ kind: "circle", radiusKm: c.damageR, color: "#b45309", label: "Kerusakan berat" }, { kind: "circle", radiusKm: c.feltR, color: "#d97706", label: "Terasa" }] },
+        { at: 0.5, title: "Gempa susulan", text: "Gempa susulan bermagnitudo lebih kecil terus terjadi selama berjam-jam. Bangunan yang sudah retak makin rapuh, warga diminta tetap di luar rumah.", news: "Gempa susulan terus terjadi di " + name, draw: [] }
+      ];
+      if (c.tsunami) {
+        ph.push({ at: 1, title: "Tsunami tiba di pantai", text: "Gelombang tsunami setinggi sekitar " + c.tsunami.height + " m mencapai pantai. Air merangsek ke darat dan menyapu permukiman di pesisir. Estimasi korban tsunami dalam model ini: " + fmtInt(c.tsunami.casualties) + " jiwa.", news: "Tsunami " + c.tsunami.height + " m hantam pantai dekat " + name, draw: [{ kind: "circle", radiusKm: Math.min(c.tsunami.reachR, 500), color: "#0e7490", label: "Zona tsunami" }] });
+      }
+      ph.push(
+        { at: 6, title: "Dampak awal", text: "Estimasi korban dalam model ini: " + fmtInt(c.casualties) + " jiwa. Listrik padam, jalan putus, rumah sakit kewalahan. Kota besar terdekat yang terdampak: " + (c.inDamage.length ? c.inDamage.map(x => x.name).join(", ") : "tidak ada kota besar dalam radius kerusakan.") , news: "Korban gempa " + name + " diperkirakan " + fmtInt(c.casualties) + " jiwa (estimasi model)", draw: [] },
+        { at: 24, title: "Hari pertama pasca gempa", text: "Tim penyelamat bekerja di reruntuhan. Bantuan mulai berdatangan, tapi akses ke daerah terpencil masih sulit.", news: "Hari pertama pasca gempa " + name + ": pencarian korban terus berjalan", draw: [] },
+        { at: 72, title: "Pemulihan dimulai", text: "Tiga hari setelah gempa, fokus bergeser ke hunian sementara, air bersih, dan pemulihan ekonomi. Rekonstruksi bisa memakan waktu bertahun-tahun.", news: "Pemulihan pasca gempa " + name + " dimulai", draw: [] }
+      );
+      return ph;
+    }
+    if (ev.module === "gunung") {
+      const ph = [
+        { at: 0, title: "Letusan", text: "Gunung meletus dengan VEI " + ev.params.vei + ". Kolom abu menjulang belasan kilometer ke langit, batu dan gas panas meluncur ke lereng.", news: "Gunung di " + name + " meletus (VEI " + ev.params.vei + ")", draw: [{ kind: "circle", radiusKm: c.dangerR, color: "#991b1b", label: "Zona bahaya" }, { kind: "circle", radiusKm: Math.min(c.ashR, 800), color: "#b45309", label: "Abu vulkanik" }] },
+        { at: 2, title: "Abu menutupi langit", text: "Abu vulkanik menutupi area seluas radius sekitar " + fmtInt(c.ashR) + " km. Langit gelap di siang hari, penerbangan dibatalkan, pernapasan terganggu.", news: "Abu vulkanik selimuti langit di sekitar " + name, draw: [] }
+      ];
+      if (ev.params.vei >= 4) {
+        ph.push({ at: 24, title: "Lahar dan aliran piroklastik", text: "Hujan bercampur abu membentuk lahar dingin yang mengalir di sungai. Aliran piroklastik (awan panas) menyapu lereng dengan kecepatan ratusan kilometer per jam.", news: "Lahar dingin mengancam permukiman di lereng " + name, draw: [] });
+      }
+      if (c.tempDrop > 0) {
+        ph.push(
+          { at: 168, title: "Dampak iklim mulai terasa", text: "Belerang dari letusan membentuk aerosol di stratosfer yang memantulkan sinar Matahari. Suhu global dalam model ini turun " + c.tempDrop + " derajat C.", news: "Suhu global turun " + c.tempDrop + " derajat C pasca letusan", draw: [] },
+          { at: 720, title: "Sebulan setelah letusan", text: "Langit senja memerah di seluruh dunia. Panen terganggu di banyak wilayah karena suhu yang lebih dingin dan sinar Matahari yang berkurang.", news: "Sebulan pasca letusan: langit merah di seluruh dunia", draw: [] }
+        );
+      }
+      ph.push({ at: 6, title: "Dampak awal", text: "Estimasi korban dalam model ini: " + fmtInt(c.casualties) + " jiwa. Kota besar dalam zona bahaya: " + (c.inDanger.length ? c.inDanger.map(x => x.name).join(", ") : "tidak ada kota besar.") , news: "Korban letusan " + name + " diperkirakan " + fmtInt(c.casualties) + " jiwa (estimasi model)", draw: [] });
+      return ph.sort((a, b) => a.at - b.at);
+    }
+    // meteor dan bom
+    const isBomb = !!c.bomb;
+    const ph = [
+      { at: 0, title: isBomb ? "Ledakan" : "Masuk atmosfer", text: isBomb ? "Bom atom meledak di ketinggian sekitar 600 m. Bola api terbentuk dalam sepersekian detik, suhu di pusat ledakan mencapai jutaan derajat." : "Meteor memasuki atmosfer dengan kecepatan " + ev.params.vel + " km per detik. Gesekan dengan udara membuatnya membara dan terlihat seperti bola api raksasa.", news: isBomb ? "Ledakan nuklir di " + name : "Meteor terlihat melintas di langit " + name, draw: [{ kind: "circle", radiusKm: Math.max(c.fireballR, 1), color: "#991b1b", label: "Bola api" }] },
+      { at: 0.1, title: isBomb ? "Gelombang kejut dan panas" : (c.airburst ? "Meledak di udara" : "Hantaman"), text: isBomb ? "Gelombang kejut meratakan bangunan dalam radius " + c.blast5 + " km. Panasnya membakar apa pun yang mudah terbakar. Radiasi mulai menyebar." : (c.airburst ? "Meteor meledak di udara sebelum mencapai tanah. Gelombang kejutnya menghancurkan jendela dan atap dalam radius " + c.blast5 + " km." : "Meteor menghantam tanah dan membentuk kawah selebar " + c.craterD + " km. Energi yang dilepas setara " + fmt(c.energyMt) + " megaton TNT, dan gempa setara M" + c.seismicM + " tercatat di seismometer."), news: isBomb ? "Gelombang kejut ratakan " + name : (c.airburst ? "Meteor meledak di udara atas " + name : "Kawah " + c.craterD + " km terbentuk di " + name), draw: [{ kind: "circle", radiusKm: Math.max(c.blast5, 2), color: "#b45309", label: "Gelombang kejut" }] }
+    ];
+    if (!isBomb && c.craterD > 0) {
+      ph.push({ at: 1, title: "Kebakaran", text: "Material panas yang terlempar memicu kebakaran hutan dan permukiman di sekitar kawah. Asap membumbung tinggi.", news: "Kebakaran meluas di sekitar kawah " + name, draw: [] });
+    }
+    if (isBomb) {
+      ph.push({ at: 6, title: "Radiasi dan hujan hitam", text: "Debu radioaktif jatuh bersama hujan hitam. Korban radiasi terus bertambah selama berminggu-minggu setelah ledakan. Estimasi korban dalam model ini: " + fmtInt(c.casualties) + " jiwa.", news: "Hujan hitam turun di " + name, draw: [] });
+    } else {
+      ph.push({ at: 6, title: "Dampak awal", text: "Estimasi korban dalam model ini: " + fmtInt(c.casualties) + " jiwa. Kota besar dalam radius gelombang kejut: " + (c.inBlast.length ? c.inBlast.map(x => x.name).join(", ") : "tidak ada kota besar."), news: "Korban jatuhnya meteor di " + name + " diperkirakan " + fmtInt(c.casualties) + " jiwa (estimasi model)", draw: [] });
+    }
+    if (!isBomb && c.energyMt > 1000) {
+      ph.push({ at: 24, title: "Debu menutupi langit", text: "Debu dan belerang yang terlempar ke stratosfer mulai menutupi langit. Sinar Matahari berkurang, suhu global jatuh, dan musim tanam terganggu selama bertahun-tahun.", news: "Langit menggelap di seluruh dunia pasca hantaman meteor", draw: [] });
+    }
+    return ph.sort((a, b) => a.at - b.at);
+  }
+
+  /* ---------- API ---------- */
+
+  function startEvent(module, lat, lng, params, scenario) {
+    const id = ++eventSeq;
+    const title = nearestPlace(lat, lng);
+    let computed;
+    if (module === "gempa") computed = computeGempa(params, lat, lng);
+    else if (module === "gunung") computed = computeGunung(params, lat, lng);
+    else computed = computeMeteor(params, lat, lng);
+    const ev = { id, module, lat, lng, params, computed, title, scenario: scenario || null, startHour: clockH, phases: [], fired: 0 };
+    ev.phases = buildPhases(ev);
+    events.push(ev);
+    totalCasualties += computed.casualties;
+    if (module === "gunung") tempDelta -= computed.tempDrop;
+    emit("start", { event: ev });
+    emit("explain", { event: ev });
+    if (!running) play();
+    return ev;
+  }
+
+  function nearestPlace(lat, lng) {
+    let best = null, bestD = Infinity;
+    CITIES.forEach(c => {
+      const d = haversineKm(lat, lng, c.lat, c.lng);
+      if (d < bestD) { bestD = d; best = c; }
+    });
+    if (best && bestD < 300) return "dekat " + best.name + " (" + Math.round(bestD) + " km)";
+    return lat.toFixed(2) + ", " + lng.toFixed(2);
+  }
+
+  function tick() {
+    clockH += speed;
+    emit("tick", { clockH, tempDelta, totalCasualties });
+    events.forEach(ev => {
+      while (ev.fired < ev.phases.length && clockH >= ev.startHour + ev.phases[ev.fired].at) {
+        const ph = ev.phases[ev.fired];
+        ev.fired++;
+        emit("phase", { event: ev, phase: ph });
+        if (ph.news) emit("news", { text: ph.news, clockH });
+        (ph.draw || []).forEach(d => emit("draw", { event: ev, draw: d }));
+      }
+    });
+  }
+
+  function play() {
+    if (running) return;
+    running = true;
+    timer = setInterval(tick, 1000);
+    emit("running", { running: true });
+  }
+
+  function pause() {
+    running = false;
+    if (timer) clearInterval(timer);
+    timer = null;
+    emit("running", { running: false });
+  }
+
+  function setSpeed(s) { speed = s; }
+
+  function reset() {
+    pause();
+    clockH = 0;
+    events = [];
+    tempDelta = 0;
+    totalCasualties = 0;
+    emit("reset", {});
+    emit("tick", { clockH, tempDelta, totalCasualties });
+  }
+
+  function getState() {
+    return { clockH, running, speed, tempDelta, totalCasualties, events };
+  }
+
+  return { subscribe: fn => listeners.push(fn), startEvent, play, pause, setSpeed, reset, getState, fmt, fmtInt };
+})();
+
+</script>
+<script>
+/* Simulasi Dunia: peta Leaflet dan wiring UI. */
+
+(function () {
+  "use strict";
+
+  var map = L.map("map").setView([-2.5, 118], 5);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "Peta: &copy; OpenStreetMap"
+  }).addTo(map);
+
+  var eventLayers = L.layerGroup().addTo(map);
+  var selected = null; // { lat, lng }
+  var selectedMarker = null;
+  var currentModule = "gempa";
+  var currentEvent = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- lokasi ---------- */
+
+  function setLocation(lat, lng, label) {
+    selected = { lat: lat, lng: lng };
+    if (selectedMarker) map.removeLayer(selectedMarker);
+    selectedMarker = L.marker([lat, lng]).addTo(map);
+    $("locText").textContent = label || (lat.toFixed(2) + ", " + lng.toFixed(2));
+    $("mapHint").textContent = "Lokasi dipilih: " + $("locText").textContent;
+  }
+
+  map.on("click", function (e) {
+    setLocation(e.latlng.lat, e.latlng.lng);
+  });
+
+  $("btnIndonesia").addEventListener("click", function () { map.flyTo([-2.5, 118], 5); });
+  $("btnDunia").addEventListener("click", function () { map.flyTo([20, 0], 2); });
+
+  /* ---------- tab modul ---------- */
+
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      document.querySelectorAll(".tab").forEach(function (t) {
+        t.classList.remove("active");
+        t.setAttribute("aria-selected", "false");
+      });
+      tab.classList.add("active");
+      tab.setAttribute("aria-selected", "true");
+      currentModule = tab.getAttribute("data-module");
+      ["gempa", "gunung", "meteor"].forEach(function (m) {
+        $("params-" + m).classList.toggle("hidden", m !== currentModule);
+      });
+    });
+  });
+
+  /* ---------- slider ---------- */
+
+  function bindRange(id, outId, fmtFn) {
+    var el = $(id), out = $(outId);
+    function upd() { out.textContent = fmtFn(parseFloat(el.value)); }
+    el.addEventListener("input", upd);
+    upd();
+  }
+  bindRange("gempaMag", "gempaMagOut", function (v) { return v.toFixed(1).replace(".", ","); });
+  bindRange("gempaDepth", "gempaDepthOut", function (v) { return String(Math.round(v)); });
+  bindRange("gunungVei", "gunungVeiOut", function (v) { return String(Math.round(v)); });
+  bindRange("meteorDia", "meteorDiaOut", function (v) { return Math.round(v).toLocaleString("id-ID"); });
+  bindRange("meteorVel", "meteorVelOut", function (v) { return String(Math.round(v)); });
+  bindRange("meteorAng", "meteorAngOut", function (v) { return String(Math.round(v)); });
+
+  /* ---------- parameter ---------- */
+
+  function readParams() {
+    if (currentModule === "gempa") {
+      return { mag: parseFloat($("gempaMag").value), depth: parseFloat($("gempaDepth").value), sea: $("gempaSea").checked };
+    }
+    if (currentModule === "gunung") {
+      return { vei: parseInt($("gunungVei").value, 10) };
+    }
+    return { dia: parseFloat($("meteorDia").value), vel: parseFloat($("meteorVel").value), ang: parseFloat($("meteorAng").value) };
+  }
+
+  function runAt(lat, lng, module, params, scenario) {
+    map.flyTo([lat, lng], Math.max(map.getZoom(), 5));
+    var ev = Sim.startEvent(module, lat, lng, params, scenario);
+    currentEvent = ev;
+    $("btnPlay").disabled = false;
+    $("btnPause").disabled = false;
+    return ev;
+  }
+
+  $("btnRun").addEventListener("click", function () {
+    if (!selected) {
+      $("mapHint").textContent = "Pilih dulu lokasinya dengan klik di peta.";
+      return;
+    }
+    runAt(selected.lat, selected.lng, currentModule, readParams(), null);
+  });
+
+  /* ---------- kejadian acak ---------- */
+
+  $("btnRandom").addEventListener("click", function () {
+    var modules = ["gempa", "gunung", "meteor"];
+    var module = modules[Math.floor(Math.random() * modules.length)];
+    var lat, lng;
+    if (Math.random() < 0.5) {
+      lat = -11 + Math.random() * 17; // Indonesia
+      lng = 95 + Math.random() * 46;
+    } else {
+      lat = -60 + Math.random() * 135; // dunia
+      lng = -180 + Math.random() * 360;
+    }
+    var params;
+    if (module === "gempa") params = { mag: 5 + Math.random() * 4, depth: 10 + Math.random() * 100, sea: Math.random() < 0.6 };
+    else if (module === "gunung") params = { vei: 2 + Math.floor(Math.random() * 5) };
+    else params = { dia: 20 + Math.random() * 480, vel: 15 + Math.random() * 30, ang: 20 + Math.random() * 60 };
+    currentModule = module;
+    document.querySelectorAll(".tab").forEach(function (t) {
+      var on = t.getAttribute("data-module") === module;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", String(on));
+      $("params-" + t.getAttribute("data-module")).classList.toggle("hidden", !on);
+    });
+    setLocation(lat, lng);
+    runAt(lat, lng, module, params, null);
+  });
+
+  /* ---------- waktu dan reset ---------- */
+
+  $("btnPlay").addEventListener("click", function () { Sim.play(); });
+  $("btnPause").addEventListener("click", function () { Sim.pause(); });
+  $("speedSel").addEventListener("change", function () { Sim.setSpeed(parseInt(this.value, 10)); });
+
+  $("btnReset").addEventListener("click", function () {
+    Sim.reset();
+    eventLayers.clearLayers();
+    if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
+    selected = null;
+    currentEvent = null;
+    $("locText").textContent = "belum dipilih (klik peta)";
+    $("mapHint").textContent = "Klik di peta untuk memilih lokasi kejadian";
+    $("btnPlay").disabled = true;
+    $("btnPause").disabled = true;
+    $("newsList").innerHTML = '<li class="news-empty">Belum ada kejadian. Jalankan simulasi atau pilih skenario sejarah.</li>';
+    $("explainBody").innerHTML = "<p>Pilih kejadian, atur parameternya, lalu jalankan. Panel ini akan menjelaskan apa itu kejadiannya, kenapa bisa terjadi, apa yang terjadi langkah demi langkah, dan contoh nyatanya.</p>";
+  });
+
+  /* ---------- skenario sejarah ---------- */
+
+  var list = $("scenarioList");
+  SCENARIOS.forEach(function (sc) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "scenario";
+    b.innerHTML = "<strong></strong><span></span>";
+    b.querySelector("strong").textContent = sc.name;
+    b.querySelector("span").textContent = sc.sub;
+    b.addEventListener("click", function () {
+      Sim.reset();
+      eventLayers.clearLayers();
+      if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
+      $("newsList").innerHTML = "";
+      setLocation(sc.lat, sc.lng, sc.name);
+      runAt(sc.lat, sc.lng, sc.module, sc.params, sc);
+    });
+    list.appendChild(b);
+  });
+
+  /* ---------- jam ---------- */
+
+  function clockText(h) {
+    var day = Math.floor(h / 24);
+    var hh = Math.floor(h % 24);
+    var mm = Math.floor((h % 1) * 60);
+    return "Hari " + day + ", " + String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+  }
+
+  /* ---------- panel penjelasan ---------- */
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function statsHtml(ev) {
+    var c = ev.computed;
+    var rows = [];
+    function row(k, v) { rows.push('<div class="stat"><span>' + k + '</span><b>' + v + '</b></div>'); }
+    if (ev.module === "gempa") {
+      row("Magnitudo", "M" + ev.params.mag.toFixed(1));
+      row("Energi", Sim.fmt(c.energyKt) + " kiloton TNT");
+      row("Radius kerusakan berat", Sim.fmtInt(c.damageR) + " km");
+      row("Radius terasa", Sim.fmtInt(c.feltR) + " km");
+      row("Penduduk dalam radius rusak", Sim.fmtInt(c.popDamage) + " jiwa");
+      if (c.tsunami) row("Tsunami", "sekitar " + c.tsunami.height + " m, korban " + Sim.fmtInt(c.tsunami.casualties) + " jiwa");
+      row("Estimasi korban", Sim.fmtInt(c.casualties) + " jiwa");
+    } else if (ev.module === "gunung") {
+      row("VEI", String(ev.params.vei));
+      row("Radius abu", Sim.fmtInt(c.ashR) + " km");
+      row("Zona bahaya", Sim.fmtInt(c.dangerR) + " km");
+      row("Suhu global", c.tempDrop > 0 ? "turun " + c.tempDrop + " derajat C" : "tidak berubah");
+      row("Estimasi korban", Sim.fmtInt(c.casualties) + " jiwa");
+    } else {
+      if (c.bomb) row("Daya ledak", Sim.fmtInt(c.yieldKt) + " kiloton TNT");
+      else row("Energi", Sim.fmt(c.energyMt) + " megaton TNT");
+      if (c.craterD > 0) row("Diameter kawah", c.craterD + " km");
+      row("Radius bola api", c.fireballR + " km");
+      row("Radius gelombang kejut", c.blast5 + " km");
+      if (c.seismicM > 0) row("Gempa setara", "M" + c.seismicM);
+      row("Estimasi korban", Sim.fmtInt(c.casualties) + " jiwa");
+    }
+    return rows.join("") + '<p class="est">Semua angka di atas adalah estimasi model yang disederhanakan, bukan prediksi beneran.</p>';
+  }
+
+  function renderExplain(ev) {
+    var info = EXPLAIN[ev.module];
+    var html = "";
+    html += "<h3>" + esc(info.title) + " " + esc(ev.title) + "</h3>";
+    if (ev.scenario) {
+      html += "<p><strong>Skenario sejarah: " + esc(ev.scenario.name) + ".</strong> " + esc(ev.scenario.real) + "</p>";
+      html += '<p class="src">' + esc(ev.scenario.source) + "</p>";
+    }
+    html += "<h3>Apa itu</h3><p>" + esc(info.apa) + "</p>";
+    html += "<h3>Kenapa terjadi</h3><p>" + esc(info.kenapa) + "</p>";
+    html += "<h3>Yang terjadi</h3><ul>";
+    ev.phases.forEach(function (ph, i) {
+      var done = i < ev.fired;
+      html += "<li" + (done ? "" : ' style="opacity:0.55"') + ">" + (done ? "&#10003; " : "") + "<strong>" + esc(ph.title) + ".</strong> " + esc(ph.text) + "</li>";
+    });
+    html += "</ul>";
+    html += "<h3>Dampak (model)</h3>" + statsHtml(ev);
+    html += "<h3>Rumus yang dipakai</h3><p>" + esc(info.rumus) + "</p>";
+    html += "<h3>Contoh nyata</h3><p>" + esc(info.contoh) + "</p>";
+    $("explainBody").innerHTML = html;
+  }
+
+  /* ---------- langganan mesin ---------- */
+
+  Sim.subscribe(function (type, payload) {
+    if (type === "tick") {
+      $("simClock").textContent = clockText(payload.clockH);
+      var s = Sim.getState();
+      $("simStatus").textContent = s.events.length === 0
+        ? "Siap. Klik peta untuk memilih lokasi."
+        : s.events.length + " kejadian berjalan. Estimasi korban total: " + Sim.fmtInt(s.totalCasualties) + " jiwa." +
+          (s.tempDelta !== 0 ? " Suhu global: " + (s.tempDelta > 0 ? "+" : "") + s.tempDelta + " derajat C." : "");
+    }
+    if (type === "start") {
+      var ev = payload.event;
+      var marker = L.circleMarker([ev.lat, ev.lng], { radius: 7, color: "#b45309", weight: 2, fillColor: "#d97706", fillOpacity: 0.9 })
+        .bindTooltip(ev.module === "gempa" ? "Episentrum gempa" : (ev.module === "gunung" ? "Gunung meletus" : "Titik jatuh"))
+        .addTo(eventLayers);
+      marker.openTooltip();
+    }
+    if (type === "draw") {
+      var d = payload.draw;
+      var ev2 = payload.event;
+      L.circle([ev2.lat, ev2.lng], {
+        radius: d.radiusKm * 1000,
+        color: d.color,
+        weight: 2,
+        fillColor: d.color,
+        fillOpacity: 0.07
+      }).bindTooltip(d.label).addTo(eventLayers);
+    }
+    if (type === "phase") {
+      currentEvent = payload.event;
+      renderExplain(payload.event);
+    }
+    if (type === "explain") {
+      currentEvent = payload.event;
+      renderExplain(payload.event);
+    }
+    if (type === "news") {
+      var empty = document.querySelector("#newsList .news-empty");
+      if (empty) empty.remove();
+      var li = document.createElement("li");
+      var time = document.createElement("span");
+      time.className = "newstime";
+      time.textContent = clockText(payload.clockH);
+      li.appendChild(time);
+      li.appendChild(document.createTextNode(payload.text));
+      var ul = $("newsList");
+      ul.insertBefore(li, ul.firstChild);
+      while (ul.children.length > 12) ul.removeChild(ul.lastChild);
+    }
+    if (type === "reset") {
+      $("simClock").textContent = "Hari 0, 00:00";
+      $("simStatus").textContent = "Siap. Klik peta untuk memilih lokasi.";
+    }
+  });
+})();
+
+</script>
+</body>
+</html>

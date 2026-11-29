@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi Dunia</title>
+<meta name="description" content="Uji bencana, cuaca, dan semua kekuatan yang mengubah dunia. Pilih titik di peta, atur parameternya, jalankan simulasi, baca penjelasannya.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>Simulasi Dunia</h1>
+    <p>Uji kekuatan yang mengubah dunia, lalu baca apa yang terjadi.</p>
+  </div>
+  <div class="clockbox" aria-live="polite">
+    <div class="clock-label">Waktu simulasi</div>
+    <div class="clock" id="simClock">Hari 0, 00:00</div>
+    <div class="clock-sub" id="simStatus">Siap. Klik peta untuk memilih lokasi.</div>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="mapwrap">
+    <div id="map" role="application" aria-label="Peta dunia interaktif. Klik untuk memilih lokasi kejadian."></div>
+    <div class="maphint" id="mapHint">Klik di peta untuk memilih lokasi kejadian</div>
+    <div class="maptools">
+      <button type="button" id="btnIndonesia">Indonesia</button>
+      <button type="button" id="btnDunia">Dunia</button>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <section class="card" aria-labelledby="h-modul">
+      <h2 id="h-modul">1. Pilih kejadian</h2>
+      <div class="tabs" role="tablist" aria-label="Jenis kejadian">
+        <button type="button" class="tab active" data-module="gempa" role="tab" aria-selected="true">Gempa</button>
+        <button type="button" class="tab" data-module="gunung" role="tab" aria-selected="false">Gunung Meletus</button>
+        <button type="button" class="tab" data-module="meteor" role="tab" aria-selected="false">Meteor</button>
+      </div>
+
+      <div class="locline">Lokasi: <strong id="locText">belum dipilih (klik peta)</strong></div>
+
+      <div class="params" id="params-gempa">
+        <label for="gempaMag">Magnitudo <output id="gempaMagOut">7,0</output></label>
+        <input type="range" id="gempaMag" min="5" max="9.5" step="0.1" value="7">
+        <label for="gempaDepth">Kedalaman (km) <output id="gempaDepthOut">30</output></label>
+        <input type="range" id="gempaDepth" min="5" max="700" step="5" value="30">
+        <label class="check"><input type="checkbox" id="gempaSea" checked> Lokasi di laut (berpotensi tsunami)</label>
+      </div>
+
+      <div class="params hidden" id="params-gunung">
+        <label for="gunungVei">VEI (indeks letusan) <output id="gunungVeiOut">5</output></label>
+        <input type="range" id="gunungVei" min="2" max="7" step="1" value="5">
+        <p class="paramnote">VEI 2: kecil. VEI 5: besar. VEI 6: Krakatau 1883. VEI 7: Tambora 1815.</p>
+      </div>
+
+      <div class="params hidden" id="params-meteor">
+        <label for="meteorDia">Diameter (m) <output id="meteorDiaOut">100</output></label>
+        <input type="range" id="meteorDia" min="10" max="15000" step="10" value="100">
+        <label for="meteorVel">Kecepatan (km/detik) <output id="meteorVelOut">20</output></label>
+        <input type="range" id="meteorVel" min="11" max="72" step="1" value="20">
+        <label for="meteorAng">Sudut jatuh (derajat) <output id="meteorAngOut">45</output></label>
+        <input type="range" id="meteorAng" min="15" max="90" step="5" value="45">
+      </div>
+
+      <button type="button" class="btn primary" id="btnRun">Jalankan Simulasi</button>
+      <button type="button" class="btn" id="btnRandom">Kejadian Acak</button>
+      <button type="button" class="btn" id="btnReset">Reset Dunia</button>
+    </section>
+
+    <section class="card" aria-labelledby="h-waktu">
+      <h2 id="h-waktu">2. Waktu</h2>
+      <div class="timerow">
+        <button type="button" class="btn small" id="btnPlay" disabled>Putar</button>
+        <button type="button" class="btn small" id="btnPause" disabled>Jeda</button>
+        <label class="speedlabel" for="speedSel">Kecepatan</label>
+        <select id="speedSel">
+          <option value="1">1x</option>
+          <option value="4" selected>4x</option>
+          <option value="16">16x</option>
+        </select>
+      </div>
+      <p class="paramnote">Satu detik nyata sama dengan satu jam simulasi pada kecepatan 1x.</p>
+    </section>
+
+    <section class="card" aria-labelledby="h-skenario">
+      <h2 id="h-skenario">3. Skenario sejarah</h2>
+      <p class="paramnote">Sekali klik, kejadian nyata dijalankan ulang dengan parameter aslinya.</p>
+      <div class="scenarios" id="scenarioList"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-berita">
+      <h2 id="h-berita">Berita dunia</h2>
+      <ul class="news" id="newsList">
+        <li class="news-empty">Belum ada kejadian. Jalankan simulasi atau pilih skenario sejarah.</li>
+      </ul>
+    </section>
+
+    <section class="card explain" aria-labelledby="h-jelas" aria-live="polite">
+      <h2 id="h-jelas">Penjelasan</h2>
+      <div id="explainBody">
+        <p>Pilih kejadian, atur parameternya, lalu jalankan. Panel ini akan menjelaskan apa itu kejadiannya, kenapa bisa terjadi, apa yang terjadi langkah demi langkah, dan contoh nyatanya.</p>
+      </div>
+    </section>
+
+    <p class="disclaimer">Semua angka dampak adalah estimasi model yang disederhanakan, bukan prediksi beneran. Asumsi tiap rumus ditulis di panel penjelasan. Angka kejadian nyata disertai sumbernya.</p>
+  </aside>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
