@@ -170,5 +170,12 @@ const EXPLAIN = {
     kenapa: "Bumi terus bergerak mengelilingi Matahari dengan kecepatan sekitar 30 km per detik, dan di jalurnya ada jutaan batuan sisa pembentukan tata surya. Tabrakan tidak bisa dihindari, hanya soal waktu dan ukuran. Atmosfer melindungi kita dari yang kecil, tapi tidak dari yang besar.",
     rumus: "Model di simulasi ini memakai pendekatan Earth Impact Effects Program (Collins dan kawan-kawan) dan mengasumsikan tidak ada evakuasi, jadi angkanya adalah skenario terburuk. Energi kinetik = 0,5 x massa x kecepatan kuadrat, massa dari diameter dan densitas batuan (3.000 kg per meter kubik). Diameter kawah, radius fireball, dan gelombang kejut dihitung dari energi itu. Skenario bom atom memakai daya ledak kiloton langsung.",
     contoh: "Lihat skenario Chicxulub (kepunahan dinosaurus), Chelyabinsk 2013, Hiroshima, dan Nagasaki."
+  },
+  bomb: {
+    title: "Bom Atom",
+    apa: "Bom atom adalah senjata yang melepaskan energi lewat pembelahan inti atom (fisi). Satu bom berdaya ledak belasan kiloton setara ribuan ton TNT, dan ledakannya menghasilkan bola api, gelombang kejut, panas ekstrem, dan radiasi.",
+    kenapa: "Bom atom bekerja karena inti atom uranium atau plutonium dibelah berantai dalam sepersekian detik. Energi yang dilepas jutaan kali lebih besar dari bahan peledak biasa per kilogramnya. Bom pertama dipakai dalam perang di Hiroshima dan Nagasaki pada Agustus 1945, dan sejak itu tidak pernah lagi dipakai dalam perang.",
+    rumus: "Model di simulasi ini disederhanakan dan mengasumsikan tidak ada evakuasi, jadi angkanya adalah skenario terburuk. Radius bola api, gelombang kejut, dan korban memakai skala daya ledak kiloton (acuan Glasstone dan Dolan, The Effects of Nuclear Weapons). Korban dihitung dari penduduk dalam radius gelombang kejut, jadi angka model bisa jauh dari angka nyata.",
+    contoh: "Lihat skenario Hiroshima 1945 (15 kiloton, sekitar 140.000 korban) dan Nagasaki 1945 (21 kiloton, sekitar 74.000 korban)."
   }
 };

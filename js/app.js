@@ -225,7 +225,7 @@
   }
 
   function renderExplain(ev) {
-    var info = EXPLAIN[ev.module];
+    var info = (ev.computed && ev.computed.bomb) ? EXPLAIN.bomb : EXPLAIN[ev.module];
     var html = "";
     html += "<h3>" + esc(info.title) + " " + esc(ev.title) + "</h3>";
     if (ev.scenario) {
@@ -260,7 +260,7 @@
     if (type === "start") {
       var ev = payload.event;
       var marker = L.circleMarker([ev.lat, ev.lng], { radius: 7, color: "#b45309", weight: 2, fillColor: "#d97706", fillOpacity: 0.9 })
-        .bindTooltip(ev.module === "gempa" ? "Episentrum gempa" : (ev.module === "gunung" ? "Gunung meletus" : "Titik jatuh"))
+        .bindTooltip(ev.module === "gempa" ? "Episentrum gempa" : (ev.module === "gunung" ? "Gunung meletus" : ((ev.computed && ev.computed.bomb) ? "Bom atom" : "Titik jatuh")))
         .addTo(eventLayers);
       marker.openTooltip();
     }
