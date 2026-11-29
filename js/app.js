@@ -36,18 +36,19 @@
 
   /* ---------- tab modul ---------- */
 
+  function setModule(m) {
+    currentModule = m;
+    document.querySelectorAll(".tab").forEach(function (t) {
+      var on = t.getAttribute("data-module") === m;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", String(on));
+      $("params-" + t.getAttribute("data-module")).classList.toggle("hidden", !on);
+    });
+  }
+
   document.querySelectorAll(".tab").forEach(function (tab) {
     tab.addEventListener("click", function () {
-      document.querySelectorAll(".tab").forEach(function (t) {
-        t.classList.remove("active");
-        t.setAttribute("aria-selected", "false");
-      });
-      tab.classList.add("active");
-      tab.setAttribute("aria-selected", "true");
-      currentModule = tab.getAttribute("data-module");
-      ["gempa", "gunung", "meteor"].forEach(function (m) {
-        $("params-" + m).classList.toggle("hidden", m !== currentModule);
-      });
+      setModule(tab.getAttribute("data-module"));
     });
   });
 
@@ -112,13 +113,7 @@
     if (module === "gempa") params = { mag: 5 + Math.random() * 4, depth: 10 + Math.random() * 100, sea: Math.random() < 0.6 };
     else if (module === "gunung") params = { vei: 2 + Math.floor(Math.random() * 5) };
     else params = { dia: 20 + Math.random() * 480, vel: 15 + Math.random() * 30, ang: 20 + Math.random() * 60 };
-    currentModule = module;
-    document.querySelectorAll(".tab").forEach(function (t) {
-      var on = t.getAttribute("data-module") === module;
-      t.classList.toggle("active", on);
-      t.setAttribute("aria-selected", String(on));
-      $("params-" + t.getAttribute("data-module")).classList.toggle("hidden", !on);
-    });
+    setModule(module);
     setLocation(lat, lng);
     runAt(lat, lng, module, params, null);
   });
@@ -132,6 +127,7 @@
   $("btnReset").addEventListener("click", function () {
     Sim.reset();
     eventLayers.clearLayers();
+    map.flyTo([-2.5, 118], 5);
     if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
     selected = null;
     currentEvent = null;
@@ -158,6 +154,7 @@
       eventLayers.clearLayers();
       if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
       $("newsList").innerHTML = "";
+      setModule(sc.module);
       setLocation(sc.lat, sc.lng, sc.name);
       runAt(sc.lat, sc.lng, sc.module, sc.params, sc);
     });
